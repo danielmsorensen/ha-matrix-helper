@@ -6,8 +6,10 @@ import math
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import CONF_NAME
+from homeassistant.core import callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
@@ -21,14 +23,36 @@ from .const import (
     CONF_ROWS,
     DOMAIN,
     STORAGE_SAVE_DELAY,
+    STORAGE_VERSION,
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+
     from homeassistant.config_entries import ConfigEntry
-    from homeassistant.helpers.storage import Store
+    from homeassistant.core import HomeAssistant
 
 type MatrixData = dict[str, dict[str, float | None]]
 type Cell = tuple[str, str]
+type RowsListener = Callable[[set[str]], None]
+
+
+def matrix_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    """Return the Store holding a matrix's cell data."""
+    return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}")
+
+
+async def async_rename_stored_rows(
+    store: Store[dict[str, Any]], renames: Mapping[str, str]
+) -> None:
+    """Move stored rows to new keys (old key -> new key), for an unloaded matrix."""
+    stored = await store.async_load()
+    if not isinstance(stored, dict) or not isinstance(data := stored.get("data"), dict):
+        return
+    for old, new in renames.items():
+        if old in data:
+            data[new] = data.pop(old)
+    await store.async_save(stored)
 
 
 def _stored_value(value: Any) -> float | None:
@@ -67,6 +91,7 @@ class MatrixHelperEntity(Entity):
         self._column_keys = frozenset(self.columns)
         self._data: MatrixData = {row: dict.fromkeys(self.columns) for row in self.rows}
         self._last_modified: str = dt_util.utcnow().isoformat()
+        self._listeners: list[RowsListener] = []
 
     @property
     def state(self) -> str:
@@ -77,6 +102,16 @@ class MatrixHelperEntity(Entity):
     def data(self) -> MatrixData:
         """Return a copy of the cell data."""
         return {row: dict(values) for row, values in self._data.items()}
+
+    def row_values(self, row: str) -> dict[str, float | None]:
+        """Return a copy of one row's cells, by row key."""
+        return dict(self._data[row])
+
+    @callback
+    def async_add_listener(self, listener: RowsListener) -> Callable[[], None]:
+        """Call listener with the changed row keys after each edit."""
+        self._listeners.append(listener)
+        return lambda: self._listeners.remove(listener)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -135,16 +170,18 @@ class MatrixHelperEntity(Entity):
         Callers resolve every key before calling this, so an invalid key in a
         bulk update raises before anything is changed.
         """
-        changed = False
+        changed_rows: set[str] = set()
         for (row, column), value in changes.items():
             if self._data[row][column] != value:
                 self._data[row][column] = value
-                changed = True
-        if not changed:
+                changed_rows.add(row)
+        if not changed_rows:
             return
         self._last_modified = dt_util.utcnow().isoformat()
         self.async_write_ha_state()
         self._store.async_delay_save(self._storage_data, STORAGE_SAVE_DELAY)
+        for listener in list(self._listeners):
+            listener(changed_rows)
 
     async def async_set_cell(
         self, row: str, column: str, value: float | None = None
@@ -196,6 +233,17 @@ class MatrixHelperEntity(Entity):
                 if (current := self._data[r][c]) is not None
             }
         )
+
+    async def async_rename_rows(self, renames: Mapping[str, str]) -> None:
+        """
+        Move rows to new keys (old key -> new key) and save straight away.
+
+        Only for just before a reload with the new rows: until then the data
+        holds keys that aren't in `rows`.
+        """
+        for old, new in renames.items():
+            self._data[new] = self._data.pop(old)
+        await self._store.async_save(self._storage_data())
 
     def _storage_data(self) -> dict[str, Any]:
         return {"data": self._data, "last_modified": self._last_modified}

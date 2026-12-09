@@ -10,6 +10,10 @@ DOMAIN = "matrix_helper"
 
 CONF_ROWS = "rows"
 CONF_COLUMNS = "columns"
+CONF_ROW_ENTITIES = "row_entities"
+# Stable per-row IDs, parallel to CONF_ROWS; they keep a row's entity through
+# renames. Missing (entries never saved by the options flow) means the slugs.
+CONF_ROW_IDS = "row_ids"
 
 ATTR_ROWS = "rows"
 ATTR_COLUMNS = "columns"

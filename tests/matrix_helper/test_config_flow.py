@@ -231,7 +231,7 @@ async def test_options_flow_prefills_current_rows_and_columns(
     result = await hass.config_entries.options.async_init(matrix_config_entry.entry_id)
 
     suggested = {
-        field.schema: field.description["suggested_value"]
+        field.schema: (field.description or {}).get("suggested_value")
         for field in result["data_schema"].schema
     }
     assert suggested[CONF_ROWS] == ["Comfort", "Eco", "Sleep"]

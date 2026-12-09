@@ -25,22 +25,29 @@
   "options": {
     "step": {
       "init": {
-        "description": "Add, remove or reorder this matrix's rows and columns. Removing a label deletes its values, and a new label's cells start empty. Renaming a label counts as removing it and adding a new one.",
+        "description": "Add, remove or reorder this matrix's rows and columns. Removing a label deletes its values, and a new label's cells start empty. Renaming a label counts as removing it and adding a new one, unless row entities are on and you mark it as a rename.",
         "data": {
           "rows": "Rows",
-          "columns": "Columns"
+          "columns": "Columns",
+          "row_entities": "Row entities"
         },
         "data_description": {
           "rows": "Type a label and press Enter to add it.",
-          "columns": "Type a label and press Enter to add it."
+          "columns": "Type a label and press Enter to add it.",
+          "row_entities": "Add one sensor per row, with the row's cells as attributes, so blueprints and scripts can pick a row with an entity selector. With this on, you'll be asked whether rows you replace were renamed."
         }
+      },
+      "rename_rows": {
+        "title": "Were any rows renamed?",
+        "description": "You removed some rows and added others. If a removed row was renamed, pick its new label: it keeps its values and its row entity. Leave it empty if the row was removed."
       }
     },
     "error": {
       "rows_required": "At least one row is required.",
       "columns_required": "At least one column is required.",
       "duplicate_rows": "Row labels must be unique (case-insensitive).",
-      "duplicate_columns": "Column labels must be unique (case-insensitive)."
+      "duplicate_columns": "Column labels must be unique (case-insensitive).",
+      "duplicate_rename": "Each new label can be picked for only one removed row."
     }
   },
   "exceptions": {

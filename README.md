@@ -53,7 +53,9 @@ want to change. Add, remove or reorder labels:
 - Cells in rows/columns you keep are preserved.
 - A removed label's cells are discarded; a new label's cells start empty.
 - Changing a label's text counts as removing the old one and adding a new one, so
-  its values are not carried over.
+  its values are not carried over — unless [row entities](#row-entities) are on,
+  which let you mark it as a rename.
+- **Row entities** turns on [one entity per row](#row-entities).
 
 ![The options dialog for an existing matrix, listing its row and column labels](https://raw.githubusercontent.com/danielmsorensen/ha-matrix-helper/main/docs/images/options.png)
 
@@ -101,6 +103,52 @@ Every action accepts either the key or the original label.
 
 Values are stored as numbers (`21` becomes `21.0`); an empty cell is `null` in
 `data` (`none` in templates).
+
+With [row entities](#row-entities) on, each row also gets its own entity. The
+matrix entity is unchanged.
+
+## Row entities
+
+Off by default. Turn on **Row entities** in the matrix's options (see
+[Changing rows and columns later](#changing-rows-and-columns-later)) to get one
+`sensor` entity per row, e.g. `sensor.climate_profiles_comfort`:
+
+- **State:** the row's label (`Comfort`).
+- **Attributes:** the row's cells, column key → value (`living_room: 21.0`,
+  `office: null`). Avoid column labels that clash with standard attributes
+  (`Friendly Name`, `Icon`).
+
+They follow the matrix: edits update them straight away, and saving the options
+adds and removes entities with their rows. Turning the option off removes them all.
+
+**Renames:** when you remove some rows and add others in one save, you're asked
+whether any removed row was renamed. Pick its new label and the row keeps its
+values and its entity (same `entity_id`; only the name changes). Leave it empty
+and the row is removed, with its entity.
+
+That makes a row entity a typo-proof row picker, for blueprints and scripts too:
+
+```yaml
+# Blueprint input
+profile_row:
+  name: Profile
+  selector:
+    entity:
+      filter:
+        integration: matrix_helper
+        domain: sensor
+```
+
+```jinja
+{# The picked row's cells, as column key -> value #}
+{{ states[profile_row].attributes }}
+
+{# One cell, with a fallback for an empty cell #}
+{{ state_attr(profile_row, 'living_room') | default(18, true) }}
+```
+
+`states[...].attributes` also holds `friendly_name` and `icon`; filter them out when
+looping over the columns.
 
 ## Reading values in templates
 

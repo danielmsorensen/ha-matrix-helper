@@ -14,7 +14,7 @@ async def async_get_config_entry_diagnostics(
     _hass: HomeAssistant, entry: MatrixHelperConfigEntry
 ) -> dict[str, Any]:
     """Return the matrix's configuration and current data."""
-    entity = entry.runtime_data
+    entity = entry.runtime_data.matrix
     return {
         "options": dict(entry.options),
         "entity_id": entity.entity_id,
